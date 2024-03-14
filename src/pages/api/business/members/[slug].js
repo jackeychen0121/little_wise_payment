@@ -34,7 +34,12 @@ const handler = async (req, res) => {
                     _members.push({ id: member.id._id, role: member.role, salary: member.salary, date: member.date });
             }
 
-            const result1 = await Business.findByIdAndUpdate(slug, { $set: { members: _members } });
+            await Business.findByIdAndUpdate(slug, { $set: { members: _members } });
+
+            const result1 = await Business.findById(slug).populate({
+                path: 'members.id',
+                match: { deleted: false },
+            });
 
             return res.status(200).json({
                 success: true,
@@ -64,10 +69,9 @@ const handler = async (req, res) => {
                 }
             })
 
-            const result = await Business.findById(slug).populate({
-                path: 'members.id',
-                match: { deleted: false },
-            });
+            const result = await Business.findById(slug).populate('members.id');
+
+            console.log(result);
 
             return res.status(200).json({
                 success: true,
