@@ -1,9 +1,7 @@
 import withAuth from "src/server/utils/withAuth";
 import Wallet from "src/server/model/wallet";
-import Business from "src/server/model/business";
-import User from "src/server/model/user";
 import dbConnect from "src/server/dbConnect";
-import Transaction from "src/server/model/transactions";
+import transactions from "src/server/model/transactions";
 
 const handler = async (req, res) => {
     await dbConnect();
