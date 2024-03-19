@@ -13,6 +13,7 @@ const handler = async (req, res) => {
 
             const new_product = await Product.create({
                 ...requestBody,
+                business: slug,
                 published: false
             });
 
