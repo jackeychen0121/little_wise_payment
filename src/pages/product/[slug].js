@@ -1,6 +1,6 @@
 import Grid from '@mui/material/Grid'
 import { useState, useEffect } from 'react';
-import { useSettings } from 'src/@core/hooks/useSettings';
+import { ContentCopy, EyeOutline } from 'mdi-material-ui'
 import ApexChartWrapper from 'src/@core/styles/libs/react-apexcharts'
 import Table from '@mui/material/Table'
 import Request from 'src/request';
@@ -21,6 +21,12 @@ import TableHead from '@mui/material/TableHead'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
+import Modal from '@mui/material/Modal';
+import TextField from '@mui/material/TextField'
+import Select from '@mui/material/Select'
+import MenuItem from '@mui/material/MenuItem'
+import FormControl from '@mui/material/FormControl'
+import InputLabel from '@mui/material/InputLabel'
 
 const StyledGrid = styled(Grid)(({ theme }) => ({
     display: 'flex',
@@ -34,11 +40,32 @@ const StyledGrid = styled(Grid)(({ theme }) => ({
     }
 }))
 
+const style = {
+    position: 'absolute',
+    top: '30%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    width: 600,
+    bgcolor: 'background.paper',
+    border: '1px solid gray',
+    boxShadow: 24,
+    p: 4,
+    padding: '30px'
+};
+
 const Dashboard = () => {
-    const { settings } = useSettings();
     const [data, setData] = useState({})
     const router = useRouter();
     const { slug } = router.query;
+    const [open, setOpen] = useState(false);
+    const handleOpen = () => setOpen(true);
+    const handleClose = () => setOpen(false);
+
+    const [requestBody, setRequestBody] = useState({
+        name: '',
+        amount: '',
+        currency: ''
+    });
 
     useEffect(() => {
         Request.getProduct(slug).then((response) => {
@@ -60,7 +87,6 @@ const Dashboard = () => {
 
     const publishProduct = () => {
         Request.publishProduct(slug, { published: !data.published }).then((response) => {
-            console.log(response.data.data)
             setData(response.data.data)
             toast.success('The product has been published successfully.')
         }).catch(error => {
@@ -69,8 +95,76 @@ const Dashboard = () => {
         });
     }
 
+    const createPrice = () => {
+        Request.createPrice4Product(slug, requestBody).then((response) => {
+            setData(response.data.data)
+            handleClose();
+            toast.success('New price is added.')
+        }).catch(error => {
+            toast.error('Adding new price failed.')
+            console.log(error.response)
+        });
+    }
+
+    const deletePrice = (price_data) => {
+        const _prices = data.prices.filter(each => each._id !== price_data._id);
+        Request.deletePrice4Product(slug, { newPrices: _prices }).then((response) => {
+            setData(response.data.data);
+            toast.success('Selected price is deleted.')
+        }).catch(error => {
+            toast.error('Deleting price failed.')
+            console.log(error.response)
+        });
+    }
+
+    const copyClipboard = () => {
+        navigator.clipboard.writeText(process.env.NEXT_PUBLIC_API_URL + '/product/public/' + slug);
+    }
+
+    const navigate2public = () => {
+        router.push('/product/public/' + slug, undefined, { target: '_blank' })
+    }
+
     return (
         <ApexChartWrapper>
+            <Modal
+                open={open}
+                onClose={handleClose}
+                aria-labelledby="modal-modal-title"
+                aria-describedby="modal-modal-description"
+            >
+                <Card style={style} >
+                    <Grid container spacing={7}>
+                        <Grid item xs={12}>
+                            <TextField
+                                fullWidth label='Name' placeholder='input name here...'
+                                value={requestBody.name}
+                                onChange={(event) => { setRequestBody({ ...requestBody, name: event.target.value }) }} />
+                        </Grid>
+                        <Grid item xs={12}>
+                            <TextField
+                                fullWidth label='amount' placeholder='input amount here...'
+                                value={requestBody.amount} type='number'
+                                onChange={(event) => { setRequestBody({ ...requestBody, amount: event.target.value }) }} />
+                        </Grid>
+                        <Grid item xs={12}>
+                            <FormControl fullWidth>
+                                <InputLabel>Currency</InputLabel>
+                                <Select label='Currency' fullWidth value={requestBody.currency}
+                                    onChange={(event) => { setRequestBody({ ...requestBody, currency: event.target.value }) }} >
+                                    <MenuItem value={'USD'}>USD</MenuItem>
+                                    <MenuItem value={'EUR'}>EUR</MenuItem>
+                                    <MenuItem value={'GBP'}>GBP</MenuItem>
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid item xs={12} onClick={createPrice}>
+                            <Button variant='contained'>Create</Button>
+                        </Grid>
+                    </Grid>
+                </Card>
+            </Modal>
+
             <Grid container spacing={6}>
                 <Grid item xs={12}>
                     <Card>
@@ -96,12 +190,18 @@ const Dashboard = () => {
                                     <Typography sx={{ fontWeight: 500, marginBottom: 1 }}>
                                         Category: {data.category}
                                     </Typography>
-                                </CardContent>
-                                <CardActions className='card-action-dense'>
                                     <Typography sx={{ my: 1, color: 'primary.main' }}>
                                         Project : {data.business?.title}
                                     </Typography>
-
+                                </CardContent>
+                                <CardActions className='card-action-dense'>
+                                    <Button fullWidth variant='contained' sx={{ width: "200px" }} onClick={copyClipboard} disabled={!data.published}>
+                                        <ContentCopy sx={{ mr: 2 }} />
+                                        Copy
+                                    </Button>
+                                    <Button fullWidth variant='contained' sx={{ width: "200px" }} onClick={navigate2public} disabled={!data.published}>
+                                        <EyeOutline sx={{ mr: 2 }} />  See public view
+                                    </Button>
                                 </CardActions>
                             </Grid>
                             <StyledGrid item md={3} xs={12}>
@@ -137,7 +237,7 @@ const Dashboard = () => {
                             <Typography variant='h6'>
                                 Prices
                             </Typography>
-                            <Button fullWidth variant='contained' sx={{ width: "300px", backgroundColor: "primary.main", m: 2 }} onClick={deleteProduct}>
+                            <Button fullWidth variant='contained' sx={{ width: "300px", backgroundColor: "primary.main", m: 2 }} onClick={handleOpen}>
                                 Create New
                             </Button>
                         </Box>
@@ -153,8 +253,8 @@ const Dashboard = () => {
                                 </TableHead>
 
                                 <TableBody>
-                                    {data?.prices?.map(row => (
-                                        <TableRow hover key={row.name} sx={{ '&:last-of-type td, &:last-of-type th': { border: 0 } }}>
+                                    {data?.prices?.map((row, key) => (
+                                        <TableRow hover key={key} sx={{ '&:last-of-type td, &:last-of-type th': { border: 0 } }}>
                                             <TableCell sx={{ py: theme => `${theme.spacing(0.5)} !important` }}>
                                                 {row.name}
                                             </TableCell>
@@ -162,8 +262,9 @@ const Dashboard = () => {
                                             <TableCell>{row.currency}</TableCell>
                                             <TableCell>
                                                 <Chip
-                                                    label={row.status}
-                                                    color={statusObj[row.status].color}
+                                                    label={'Delete'}
+                                                    color='error'
+                                                    onClick={() => { deletePrice(row); }}
                                                     sx={{
                                                         height: 24,
                                                         fontSize: '0.75rem',
